@@ -40,3 +40,12 @@ address space. Process CPU is `process tick delta / aggregate system tick
 delta * 100`, so it is a 0–100% share of total machine capacity, consistent
 with the system CPU convention. Initial, zero-delta, reset, and PID-reuse
 samples report 0% until a valid next interval exists.
+
+# Background monitoring (Milestone 4)
+
+`SystemMonitor` is a `QObject` moved to a dedicated `QThread` by its owner.
+It creates its `QTimer` only after entering that thread, reads procfs and
+enumerates processes there, and emits value-only `MonitoringSnapshot` objects
+through queued signals. A timer timeout cannot overlap another collection
+because Qt delivers it serially on the worker event loop. `stop()` stops the
+timer before emitting `stopped`; the owner then quits and joins the thread.
