@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.24)
+
+project(LinuxMiniTaskManager VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Charts Test)
+
+qt_standard_project_setup()
+
+qt_add_executable(LinuxMiniTaskManager
+    src/main.cpp
+    src/domain/ProcessInfo.h
+    src/domain/SystemStats.h
+)
+
+target_link_libraries(LinuxMiniTaskManager
+    PRIVATE
+        Qt6::Widgets
+        Qt6::Charts
+)
+
+target_include_directories(LinuxMiniTaskManager PRIVATE src)
+
+include(CTest)
+
+if(BUILD_TESTING)
+    qt_add_executable(domain_model_tests
+        tests/test_domain_models.cpp
+        src/domain/ProcessInfo.h
+        src/domain/SystemStats.h
+    )
+
+    target_link_libraries(domain_model_tests PRIVATE Qt6::Test)
+    target_include_directories(domain_model_tests PRIVATE src)
+
+    add_test(NAME domain_model_tests COMMAND domain_model_tests)
+endif()
