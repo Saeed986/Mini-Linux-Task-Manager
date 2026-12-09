@@ -14,8 +14,13 @@ private slots:
 
 void DomainModelTests::processIdentityIncludesStartTime()
 {
-    taskmanager::ProcessInfo first {42, 1000};
-    taskmanager::ProcessInfo reusedPid {42, 2000};
+    taskmanager::ProcessInfo first;
+    first.processId = 42;
+    first.startTimeTicks = 1000;
+
+    taskmanager::ProcessInfo reusedPid;
+    reusedPid.processId = 42;
+    reusedPid.startTimeTicks = 2000;
 
     QCOMPARE(first.processId, reusedPid.processId);
     QVERIFY(first.startTimeTicks != reusedPid.startTimeTicks);

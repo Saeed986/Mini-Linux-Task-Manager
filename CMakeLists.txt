@@ -14,6 +14,10 @@ qt_add_executable(LinuxMiniTaskManager
     src/main.cpp
     src/domain/ProcessInfo.h
     src/domain/SystemStats.h
+    src/monitoring/ProcReader.cpp
+    src/monitoring/ProcReader.h
+    src/monitoring/SystemStatsCalculator.cpp
+    src/monitoring/SystemStatsCalculator.h
 )
 
 target_link_libraries(LinuxMiniTaskManager
@@ -23,6 +27,10 @@ target_link_libraries(LinuxMiniTaskManager
 )
 
 target_include_directories(LinuxMiniTaskManager PRIVATE src)
+
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(LinuxMiniTaskManager PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 include(CTest)
 
@@ -36,5 +44,27 @@ if(BUILD_TESTING)
     target_link_libraries(domain_model_tests PRIVATE Qt6::Test)
     target_include_directories(domain_model_tests PRIVATE src)
 
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(domain_model_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
     add_test(NAME domain_model_tests COMMAND domain_model_tests)
+
+    qt_add_executable(system_statistics_tests
+        tests/test_system_statistics.cpp
+        src/domain/SystemStats.h
+        src/monitoring/ProcReader.cpp
+        src/monitoring/ProcReader.h
+        src/monitoring/SystemStatsCalculator.cpp
+        src/monitoring/SystemStatsCalculator.h
+    )
+
+    target_link_libraries(system_statistics_tests PRIVATE Qt6::Test)
+    target_include_directories(system_statistics_tests PRIVATE src)
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(system_statistics_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_test(NAME system_statistics_tests COMMAND system_statistics_tests)
 endif()
