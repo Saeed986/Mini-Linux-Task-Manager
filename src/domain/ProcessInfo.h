@@ -15,8 +15,10 @@ struct ProcessInfo {
     std::string user;
     char state {'?'};
 
-    // Raw CPU ticks are retained so later samples can calculate CPU usage
-    // correctly across arbitrary intervals and detect counter resets.
+    // Fields 14 and 15 from /proc/[pid]/stat. They are retained separately as
+    // well as combined to support identity-safe interval calculations.
+    std::uint64_t userCpuTimeTicks {0};
+    std::uint64_t systemCpuTimeTicks {0};
     std::uint64_t cpuTimeTicks {0};
     double cpuUsagePercent {0.0};
 

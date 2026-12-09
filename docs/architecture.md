@@ -18,3 +18,25 @@ Used RAM is `MemTotal - MemAvailable`; this deliberately counts reclaimable
 cache as available, following Linux's `MemAvailable` estimate. Swap usage is
 `SwapTotal - SwapFree`. Division by zero and impossible values such as free
 memory above the total are safely reported as zero usage.
+
+# Process monitoring (Milestone 3)
+
+`ProcessCollector` enumerates numeric `/proc` entries and skips any process
+whose `stat` or `status` file cannot be read or parsed. This is intentional:
+processes may exit, or permissions may change, between enumeration and file
+access. UID-to-name lookups use `getpwuid_r` and are cached for a collection
+instance; an unresolved UID is displayed as its numeric value.
+
+`/proc/[pid]/stat` cannot be split on whitespace because field 2 (`comm`) is
+wrapped in parentheses and may itself contain spaces or parentheses. The parser
+first isolates the outer parentheses, then reads the remaining fields. It uses
+state (3), user/system CPU ticks (14/15), nice value (19), and process start
+time in ticks after boot (22). Start time pairs with PID to prevent samples for
+a newly reused PID from being compared with the old process.
+
+`VmRSS` from `/proc/[pid]/status` is resident physical memory in kB, converted
+to bytes. It excludes swapped-out pages and is not the process's total virtual
+address space. Process CPU is `process tick delta / aggregate system tick
+delta * 100`, so it is a 0–100% share of total machine capacity, consistent
+with the system CPU convention. Initial, zero-delta, reset, and PID-reuse
+samples report 0% until a valid next interval exists.

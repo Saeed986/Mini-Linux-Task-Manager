@@ -16,6 +16,10 @@ qt_add_executable(LinuxMiniTaskManager
     src/domain/SystemStats.h
     src/monitoring/ProcReader.cpp
     src/monitoring/ProcReader.h
+    src/monitoring/ProcessCollector.cpp
+    src/monitoring/ProcessCollector.h
+    src/monitoring/ProcessCpuTracker.cpp
+    src/monitoring/ProcessCpuTracker.h
     src/monitoring/SystemStatsCalculator.cpp
     src/monitoring/SystemStatsCalculator.h
 )
@@ -67,4 +71,25 @@ if(BUILD_TESTING)
     endif()
 
     add_test(NAME system_statistics_tests COMMAND system_statistics_tests)
+
+    qt_add_executable(process_monitoring_tests
+        tests/test_process_monitoring.cpp
+        src/domain/ProcessInfo.h
+        src/domain/SystemStats.h
+        src/monitoring/ProcReader.cpp
+        src/monitoring/ProcReader.h
+        src/monitoring/ProcessCollector.cpp
+        src/monitoring/ProcessCollector.h
+        src/monitoring/ProcessCpuTracker.cpp
+        src/monitoring/ProcessCpuTracker.h
+    )
+
+    target_link_libraries(process_monitoring_tests PRIVATE Qt6::Test)
+    target_include_directories(process_monitoring_tests PRIVATE src)
+
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(process_monitoring_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
+    add_test(NAME process_monitoring_tests COMMAND process_monitoring_tests)
 endif()

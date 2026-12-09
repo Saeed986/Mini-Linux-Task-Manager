@@ -4,6 +4,7 @@
 #include <fstream>
 #include <limits>
 #include <sstream>
+#include <vector>
 
 namespace taskmanager {
 namespace {
@@ -16,6 +17,15 @@ bool parseUnsigned(std::string_view text, std::uint64_t &value)
         return false;
     }
 
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+    return result.ec == std::errc {} && result.ptr == text.data() + text.size();
+}
+
+bool parseSigned(std::string_view text, int &value)
+{
+    if (text.empty()) {
+        return false;
+    }
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
     return result.ec == std::errc {} && result.ptr == text.data() + text.size();
 }
@@ -80,6 +90,18 @@ bool ProcReader::readMemoryInfo(MemoryInfo &output, std::string &error, const st
 {
     std::string content;
     return readTextFile(path, content, error) && parseMemoryInfo(content, output, error);
+}
+
+bool ProcReader::readProcessStat(ProcessStatData &output, std::string &error, const std::string &path)
+{
+    std::string content;
+    return readTextFile(path, content, error) && parseProcessStat(content, output, error);
+}
+
+bool ProcReader::readProcessStatus(ProcessStatusData &output, std::string &error, const std::string &path)
+{
+    std::string content;
+    return readTextFile(path, content, error) && parseProcessStatus(content, output, error);
 }
 
 bool ProcReader::parseCpuStats(std::string_view content, CpuStatsSnapshot &output, std::string &error)
@@ -189,6 +211,96 @@ bool ProcReader::parseMemoryInfo(std::string_view content, MemoryInfo &output, s
         return false;
     }
 
+    output = parsed;
+    error.clear();
+    return true;
+}
+
+bool ProcReader::parseProcessStat(std::string_view content, ProcessStatData &output, std::string &error)
+{
+    const std::size_t openParenthesis = content.find('(');
+    const std::size_t closeParenthesis = content.rfind(')');
+    if (openParenthesis == std::string_view::npos || closeParenthesis == std::string_view::npos
+        || openParenthesis == 0 || closeParenthesis <= openParenthesis || closeParenthesis + 2 > content.size()) {
+        error = "Malformed process stat command name";
+        return false;
+    }
+
+    std::uint64_t rawProcessId = 0;
+    if (!parseUnsigned(content.substr(0, openParenthesis - 1), rawProcessId)
+        || rawProcessId > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) {
+        error = "Malformed process ID";
+        return false;
+    }
+
+    std::istringstream tail {std::string(content.substr(closeParenthesis + 2))};
+    std::vector<std::string> fields;
+    std::string field;
+    while (tail >> field) {
+        fields.push_back(field);
+    }
+    // tail[0] is field 3 (state): fields 14, 15, 19, and 22 are indices
+    // 11, 12, 16, and 19 respectively after removing pid and comm.
+    if (fields.size() <= 19 || fields[0].size() != 1) {
+        error = "Incomplete process stat fields";
+        return false;
+    }
+
+    ProcessStatData parsed;
+    parsed.processId = static_cast<int>(rawProcessId);
+    parsed.name = std::string(content.substr(openParenthesis + 1, closeParenthesis - openParenthesis - 1));
+    parsed.state = fields[0][0];
+    if (!parseUnsigned(fields[11], parsed.userCpuTimeTicks)
+        || !parseUnsigned(fields[12], parsed.systemCpuTimeTicks)
+        || !parseSigned(fields[16], parsed.niceValue)
+        || !parseUnsigned(fields[19], parsed.startTimeTicks)) {
+        error = "Malformed process stat counters";
+        return false;
+    }
+
+    output = std::move(parsed);
+    error.clear();
+    return true;
+}
+
+bool ProcReader::parseProcessStatus(std::string_view content, ProcessStatusData &output, std::string &error)
+{
+    bool hasUid = false;
+    bool hasRss = false;
+    ProcessStatusData parsed;
+    std::istringstream input {std::string(content)};
+    std::string rawLine;
+    while (std::getline(input, rawLine)) {
+        std::istringstream line(rawLine);
+        std::string label;
+        std::string value;
+        if (!(line >> label >> value)) {
+            continue;
+        }
+
+        std::uint64_t parsedValue = 0;
+        if (label == "Uid:") {
+            if (!parseUnsigned(value, parsedValue) || parsedValue > std::numeric_limits<std::uint32_t>::max()) {
+                error = "Malformed process UID";
+                return false;
+            }
+            parsed.userId = static_cast<std::uint32_t>(parsedValue);
+            hasUid = true;
+        } else if (label == "VmRSS:") {
+            std::string unit;
+            if (!parseUnsigned(value, parsedValue) || !(line >> unit) || unit != "kB"
+                || !kilobytesToBytes(parsedValue, parsed.residentMemoryBytes)) {
+                error = "Malformed process VmRSS";
+                return false;
+            }
+            hasRss = true;
+        }
+    }
+
+    if (!hasUid || !hasRss) {
+        error = "Missing process status field";
+        return false;
+    }
     output = parsed;
     error.clear();
     return true;
