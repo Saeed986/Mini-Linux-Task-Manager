@@ -1,0 +1,3 @@
+#include "gui/ProcessFilterProxy.h"
+#include "gui/ProcessTableModel.h"
+namespace taskmanager { bool ProcessFilterProxy::filterAcceptsRow(int r,const QModelIndex&p)const{if(text_.isEmpty())return true;auto m=sourceModel();return m->index(r,ProcessTableModel::Name,p).data().toString().contains(text_,Qt::CaseInsensitive)||m->index(r,ProcessTableModel::Pid,p).data().toString().contains(text_);} bool ProcessFilterProxy::lessThan(const QModelIndex&a,const QModelIndex&b)const{const auto l=sourceModel()->data(a,Qt::UserRole);const auto r=sourceModel()->data(b,Qt::UserRole);return l.metaType().id()==QMetaType::Double?l.toDouble()<r.toDouble():l.toULongLong()<r.toULongLong();} }

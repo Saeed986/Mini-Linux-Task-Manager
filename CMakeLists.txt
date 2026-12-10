@@ -5,6 +5,7 @@ project(LinuxMiniTaskManager VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Charts Test)
 
@@ -25,6 +26,10 @@ qt_add_executable(LinuxMiniTaskManager
     src/monitoring/SystemStatsCalculator.h
     src/monitoring/SystemMonitor.cpp
     src/monitoring/SystemMonitor.h
+    src/gui/ProcessTableModel.cpp
+    src/gui/ProcessTableModel.h
+    src/gui/ProcessFilterProxy.cpp
+    src/gui/ProcessFilterProxy.h
 )
 
 target_link_libraries(LinuxMiniTaskManager
@@ -33,7 +38,7 @@ target_link_libraries(LinuxMiniTaskManager
         Qt6::Charts
 )
 
-target_include_directories(LinuxMiniTaskManager PRIVATE src)
+target_include_directories(LinuxMiniTaskManager PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(LinuxMiniTaskManager PRIVATE -Wall -Wextra -Wpedantic)
@@ -49,7 +54,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(domain_model_tests PRIVATE Qt6::Test)
-    target_include_directories(domain_model_tests PRIVATE src)
+    target_include_directories(domain_model_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(domain_model_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -67,7 +72,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(system_statistics_tests PRIVATE Qt6::Test)
-    target_include_directories(system_statistics_tests PRIVATE src)
+    target_include_directories(system_statistics_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(system_statistics_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -88,7 +93,7 @@ if(BUILD_TESTING)
     )
 
     target_link_libraries(process_monitoring_tests PRIVATE Qt6::Test)
-    target_include_directories(process_monitoring_tests PRIVATE src)
+    target_include_directories(process_monitoring_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(process_monitoring_tests PRIVATE -Wall -Wextra -Wpedantic)
@@ -108,7 +113,7 @@ if(BUILD_TESTING)
         src/monitoring/SystemMonitor.cpp src/monitoring/SystemMonitor.h
     )
     target_link_libraries(system_monitor_tests PRIVATE Qt6::Test)
-    target_include_directories(system_monitor_tests PRIVATE src)
+    target_include_directories(system_monitor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         target_compile_options(system_monitor_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
