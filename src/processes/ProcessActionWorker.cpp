@@ -1,0 +1,2 @@
+#include "processes/ProcessActionWorker.h"
+namespace taskmanager { void ProcessActionWorker::terminate(ProcessInfo p){ProcessController c;emit operationFinished(c.terminate(p));} void ProcessActionWorker::forceKill(ProcessInfo p){ProcessController c;emit operationFinished(c.forceKill(p));} void ProcessActionWorker::setNice(ProcessInfo p,int n){ProcessController c;emit operationFinished(c.setNice(p,n));} }

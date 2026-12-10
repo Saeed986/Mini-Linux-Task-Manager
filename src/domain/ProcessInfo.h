@@ -1,4 +1,5 @@
 #pragma once
+#include <QMetaType>
 
 #include <cstdint>
 #include <string>
@@ -9,6 +10,7 @@ namespace taskmanager {
 // monitoring layer in a later milestone.
 struct ProcessInfo {
     int processId {-1};
+    int parentProcessId {-1};
     std::uint64_t startTimeTicks {0};
 
     std::string name;
@@ -27,3 +29,5 @@ struct ProcessInfo {
 };
 
 } // namespace taskmanager
+
+Q_DECLARE_METATYPE(taskmanager::ProcessInfo)

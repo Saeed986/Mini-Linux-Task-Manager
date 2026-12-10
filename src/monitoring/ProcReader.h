@@ -10,6 +10,7 @@ namespace taskmanager {
 
 struct ProcessStatData {
     int processId {-1};
+    int parentProcessId {-1};
     std::string name;
     char state {'?'};
     std::uint64_t userCpuTimeTicks {0};

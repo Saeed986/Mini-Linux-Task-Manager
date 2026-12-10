@@ -2,11 +2,12 @@
 
 #include "domain/MonitoringSnapshot.h"
 #include "gui/NavigationSidebar.h"
+#include "processes/ProcessController.h"
 
 #include <QMainWindow>
+#include <QLabel>
 
 class QAction;
-class QLabel;
 class QLineEdit;
 class QStackedWidget;
 class QTableView;
@@ -16,6 +17,7 @@ namespace taskmanager {
 
 class ProcessFilterProxy;
 class ProcessTableModel;
+class PerformanceWidget;
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -26,11 +28,15 @@ public:
 public slots:
     void applySnapshot(const taskmanager::MonitoringSnapshot &snapshot);
     void handleMonitoringError(const QString &message);
+    void handleProcessOperationFinished(taskmanager::ProcessOperationResult result);
 
 signals:
     void monitoringPauseRequested();
     void monitoringResumeRequested();
     void monitoringIntervalRequested(int intervalMilliseconds);
+    void terminateProcessRequested(taskmanager::ProcessInfo process);
+    void forceKillProcessRequested(taskmanager::ProcessInfo process);
+    void niceProcessRequested(taskmanager::ProcessInfo process, int niceValue);
 
 private:
     void setupUi();
@@ -41,6 +47,8 @@ private:
     void updateProcessCountLabel();
     void updateIntervalCheckmarks(int intervalMilliseconds);
     void setMonitoringPaused(bool paused);
+    void showProcessMenu(const QPoint &position);
+    void updateDetails();
     QWidget *createPlaceholderPage(NavigationSection section, const QString &title, const QString &description);
 
     NavigationSidebar *sidebar_ {nullptr};
@@ -62,6 +70,8 @@ private:
     QTableView *processTable_ {nullptr};
     ProcessTableModel *processModel_ {nullptr};
     ProcessFilterProxy *processProxy_ {nullptr};
+    PerformanceWidget *performanceWidget_ {nullptr};
+    QLabel *detailsLabel_ {nullptr};
 
     QLabel *footerStatusLabel_ {nullptr};
     QLabel *footerMetricsLabel_ {nullptr};

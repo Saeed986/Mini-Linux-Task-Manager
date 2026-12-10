@@ -26,6 +26,8 @@ qt_add_executable(LinuxMiniTaskManager
     src/monitoring/SystemStatsCalculator.h
     src/monitoring/SystemMonitor.cpp
     src/monitoring/SystemMonitor.h
+    src/processes/ProcessController.cpp src/processes/ProcessController.h
+    src/processes/ProcessActionWorker.cpp src/processes/ProcessActionWorker.h
     src/gui/FluentIcons.cpp
     src/gui/FluentIcons.h
     src/gui/MainWindow.cpp
@@ -38,8 +40,11 @@ qt_add_executable(LinuxMiniTaskManager
     src/gui/ProcessItemDelegate.h
     src/gui/ProcessTableModel.cpp
     src/gui/ProcessTableModel.h
+    src/gui/PerformanceWidget.cpp src/gui/PerformanceWidget.h
 )
-
+set_target_properties(LinuxMiniTaskManager PROPERTIES
+    AUTOMOC ON
+)
 target_link_libraries(LinuxMiniTaskManager
     PRIVATE
         Qt6::Widgets
@@ -141,4 +146,12 @@ if(BUILD_TESTING)
         target_compile_options(gui_model_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME gui_model_tests COMMAND gui_model_tests)
+
+    qt_add_executable(process_controller_tests tests/test_process_controller.cpp src/domain/ProcessInfo.h src/monitoring/ProcReader.cpp src/monitoring/ProcReader.h src/processes/ProcessController.cpp src/processes/ProcessController.h)
+    target_link_libraries(process_controller_tests PRIVATE Qt6::Test)
+    target_include_directories(process_controller_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(process_controller_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME process_controller_tests COMMAND process_controller_tests)
 endif()

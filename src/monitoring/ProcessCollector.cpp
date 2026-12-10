@@ -59,6 +59,7 @@ std::vector<ProcessInfo> ProcessCollector::collect(const std::string &procRoot)
 
         ProcessInfo info;
         info.processId = stat.processId;
+        info.parentProcessId = stat.parentProcessId;
         info.name = std::move(stat.name);
         info.state = stat.state;
         info.user = resolveUserName(status.userId);

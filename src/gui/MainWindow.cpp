@@ -4,8 +4,11 @@
 #include "gui/ProcessFilterProxy.h"
 #include "gui/ProcessItemDelegate.h"
 #include "gui/ProcessTableModel.h"
+#include "gui/PerformanceWidget.h"
+#include "processes/ProcessController.h"
 
 #include <QAction>
+#include <QCoreApplication>
 #include <QActionGroup>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -16,6 +19,8 @@
 #include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
+#include <QMessageBox>
+#include <QInputDialog>
 #include <QScrollBar>
 #include <QShortcut>
 #include <QStackedWidget>
@@ -352,6 +357,9 @@ void MainWindow::setupProcessesPage()
     processTable_->setWordWrap(false);
     processTable_->setTextElideMode(Qt::ElideRight);
     processTable_->setFrameShape(QFrame::NoFrame);
+    processTable_->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(processTable_, &QTableView::customContextMenuRequested, this, &MainWindow::showProcessMenu);
+    connect(processTable_->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { updateDetails(); });
 
     processTable_->verticalHeader()->setVisible(false);
     processTable_->verticalHeader()->setDefaultSectionSize(34);
@@ -387,11 +395,8 @@ void MainWindow::setupProcessesPage()
 
 void MainWindow::setupPlaceholderPages()
 {
-    contentStack_->addWidget(createPlaceholderPage(
-        NavigationSection::Performance,
-        QStringLiteral("Performance"),
-        QStringLiteral("Live CPU and memory utilization graphs are planned for a future milestone. "
-                       "Use the Processes view to inspect current system and per-process resource usage.")));
+    performanceWidget_ = new PerformanceWidget(contentStack_);
+    contentStack_->addWidget(performanceWidget_);
     contentStack_->addWidget(createPlaceholderPage(
         NavigationSection::AppHistory,
         QStringLiteral("App history"),
@@ -404,10 +409,15 @@ void MainWindow::setupPlaceholderPages()
         NavigationSection::Users,
         QStringLiteral("Users"),
         QStringLiteral("Per-user session grouping is not implemented in this milestone.")));
-    contentStack_->addWidget(createPlaceholderPage(
-        NavigationSection::Details,
-        QStringLiteral("Details"),
-        QStringLiteral("Extended low-level process details are not implemented in this milestone.")));
+    auto *detailsPage = new QWidget(contentStack_);
+    auto *detailsLayout = new QVBoxLayout(detailsPage);
+    detailsLayout->setContentsMargins(32, 32, 32, 32);
+    detailsLabel_ = new QLabel(QStringLiteral("Select a process in Processes to view its live details."), detailsPage);
+    detailsLabel_->setWordWrap(true);
+    detailsLabel_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    detailsLayout->addWidget(detailsLabel_);
+    detailsLayout->addStretch();
+    contentStack_->addWidget(detailsPage);
     contentStack_->addWidget(createPlaceholderPage(
         NavigationSection::Services,
         QStringLiteral("Services"),
@@ -477,6 +487,7 @@ QWidget *MainWindow::createPlaceholderPage(
 
 void MainWindow::applySnapshot(const MonitoringSnapshot &snapshot)
 {
+    performanceWidget_->updateStats(snapshot.systemStats);
     if (!snapshot.complete) {
         if (!snapshot.status.isEmpty()) {
             handleMonitoringError(snapshot.status);
@@ -611,6 +622,55 @@ void MainWindow::setMonitoringPaused(bool paused)
         footerStatusLabel_->setText(QStringLiteral("Resuming live updates..."));
         emit monitoringResumeRequested();
     }
+}
+
+void MainWindow::updateDetails()
+{
+    const QModelIndex proxyIndex = processTable_->currentIndex();
+    const QModelIndex sourceIndex = processProxy_->mapToSource(proxyIndex);
+    const ProcessInfo *process = processModel_->processAt(sourceIndex.row());
+    if (process == nullptr) {
+        detailsLabel_->setText(QStringLiteral("Select a process in Processes to view its live details."));
+        return;
+    }
+    const QLocale locale;
+    detailsLabel_->setText(QStringLiteral("<h2>%1</h2><p><b>PID:</b> %2 &nbsp; <b>Parent PID:</b> %3</p>"
+        "<p><b>User:</b> %4 &nbsp; <b>State:</b> %5 &nbsp; <b>Nice:</b> %6</p>"
+        "<p><b>CPU:</b> %7% &nbsp; <b>Resident memory:</b> %8</p>"
+        "<p><b>Start-time ticks:</b> %9</p>")
+        .arg(QString::fromStdString(process->name)).arg(process->processId).arg(process->parentProcessId)
+        .arg(QString::fromStdString(process->user)).arg(QChar::fromLatin1(process->state)).arg(process->niceValue)
+        .arg(QString::number(process->cpuUsagePercent, 'f', 1))
+        .arg(locale.formattedDataSize(static_cast<qint64>(process->residentMemoryBytes)))
+        .arg(static_cast<qulonglong>(process->startTimeTicks)));
+}
+
+void MainWindow::showProcessMenu(const QPoint &position)
+{
+    const QModelIndex sourceIndex = processProxy_->mapToSource(processTable_->indexAt(position));
+    const ProcessInfo *selected = processModel_->processAt(sourceIndex.row());
+    if (selected == nullptr) return;
+    const ProcessInfo process = *selected;
+    const bool protectedProcess = process.processId <= 1 || process.processId == QCoreApplication::applicationPid();
+    QMenu menu(this);
+    QAction *endTask = menu.addAction(QStringLiteral("End task"));
+    QAction *forceKill = menu.addAction(QStringLiteral("Force kill…"));
+    QMenu *priority = menu.addMenu(QStringLiteral("Priority"));
+    QAction *high = priority->addAction(QStringLiteral("High (-10)"));
+    QAction *normal = priority->addAction(QStringLiteral("Normal (0)"));
+    QAction *low = priority->addAction(QStringLiteral("Low (10)"));
+    QAction *custom = priority->addAction(QStringLiteral("Custom…"));
+    endTask->setEnabled(!protectedProcess); forceKill->setEnabled(!protectedProcess); priority->setEnabled(!protectedProcess);
+    QAction *chosen = menu.exec(processTable_->viewport()->mapToGlobal(position));
+    if (chosen == nullptr) return;
+    if (chosen == endTask) emit terminateProcessRequested(process);
+    else if (chosen == forceKill) { if (QMessageBox::warning(this, QStringLiteral("Force kill process"), QStringLiteral("Send SIGKILL to %1? Unsaved work may be lost.").arg(process.processId), QMessageBox::Yes|QMessageBox::Cancel) != QMessageBox::Yes) return; emit forceKillProcessRequested(process); }
+    else { int nice = chosen==high?-10:chosen==normal?0:chosen==low?10:process.niceValue; if(chosen==custom){bool ok=false;nice=QInputDialog::getInt(this,QStringLiteral("Custom priority"),QStringLiteral("Nice value (-20 to 19):"),nice,-20,19,1,&ok);if(!ok)return;} emit niceProcessRequested(process,nice); }
+}
+
+void MainWindow::handleProcessOperationFinished(ProcessOperationResult result)
+{
+    QMessageBox::information(this, result.success ? QStringLiteral("Process action") : QStringLiteral("Process action failed"), result.message);
 }
 
 void MainWindow::applyFluentStyleSheet()

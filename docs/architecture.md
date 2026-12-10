@@ -49,3 +49,19 @@ enumerates processes there, and emits value-only `MonitoringSnapshot` objects
 through queued signals. A timer timeout cannot overlap another collection
 because Qt delivers it serially on the worker event loop. `stop()` stops the
 timer before emitting `stopped`; the owner then quits and joins the thread.
+
+# Process actions and safety
+
+`ProcessActionWorker` runs separately from both the GUI and `SystemMonitor`.
+The GUI emits queued action requests and receives queued completion results, so
+procfs revalidation, NSS lookup, and Linux process-control calls do not block
+the interface. `ProcessController` rejects PID 0, PID 1, and its own PID, then
+re-reads `/proc/[pid]/stat` and matches start-time ticks before every action.
+
+For SIGTERM and SIGKILL it attempts `pidfd_open(2)` followed by
+`pidfd_send_signal(2)`. A pidfd binds the signal to that process instance and
+avoids PID reuse after the descriptor is opened. Kernels without these syscalls
+fall back to `kill(2)` after validation; this fallback retains an unavoidable
+check-then-kill race and must not be described as PID-reuse-proof. Linux offers
+no pidfd form of `getpriority(2)` or `setpriority(2)`, so nice-value operations
+also retain a small check-then-setpriority PID identity race.

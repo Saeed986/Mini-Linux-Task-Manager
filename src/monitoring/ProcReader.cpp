@@ -250,7 +250,8 @@ bool ProcReader::parseProcessStat(std::string_view content, ProcessStatData &out
     parsed.processId = static_cast<int>(rawProcessId);
     parsed.name = std::string(content.substr(openParenthesis + 1, closeParenthesis - openParenthesis - 1));
     parsed.state = fields[0][0];
-    if (!parseUnsigned(fields[11], parsed.userCpuTimeTicks)
+    if (!parseSigned(fields[1], parsed.parentProcessId)
+        || !parseUnsigned(fields[11], parsed.userCpuTimeTicks)
         || !parseUnsigned(fields[12], parsed.systemCpuTimeTicks)
         || !parseSigned(fields[16], parsed.niceValue)
         || !parseUnsigned(fields[19], parsed.startTimeTicks)) {
