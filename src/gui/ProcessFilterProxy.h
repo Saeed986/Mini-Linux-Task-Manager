@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QObject>
 #include <QSortFilterProxyModel>
 #include <QString>
 
@@ -9,6 +10,8 @@ class ProcessFilterProxy final : public QSortFilterProxyModel {
     Q_OBJECT
 
 public:
+    explicit ProcessFilterProxy(QObject *parent = nullptr);
+
     void setSearchText(const QString &searchText)
     {
         beginFilterChange();

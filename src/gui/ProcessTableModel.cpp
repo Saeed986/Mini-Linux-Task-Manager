@@ -14,10 +14,35 @@ QVariant ProcessTableModel::data(const QModelIndex &index, int role) const
     }
 
     const auto &process = rows_[index.row()];
-    if (role == Qt::TextAlignmentRole
-        && (index.column() == Pid || index.column() == Cpu || index.column() == Memory
-            || index.column() == Nice)) {
-        return int(Qt::AlignRight | Qt::AlignVCenter);
+    if (role == Qt::TextAlignmentRole) {
+        if (index.column() == Pid || index.column() == Cpu || index.column() == Memory
+            || index.column() == Nice) {
+            return int(Qt::AlignRight | Qt::AlignVCenter);
+        }
+        if (index.column() == State) {
+            return int(Qt::AlignCenter);
+        }
+        return int(Qt::AlignLeft | Qt::AlignVCenter);
+    }
+
+    if (role == Qt::ToolTipRole && index.column() == State) {
+        switch (process.state) {
+        case 'R':
+            return QStringLiteral("R — Running");
+        case 'S':
+            return QStringLiteral("S — Sleeping (interruptible)");
+        case 'D':
+            return QStringLiteral("D — Waiting (uninterruptible disk sleep)");
+        case 'I':
+            return QStringLiteral("I — Idle kernel thread");
+        case 'Z':
+            return QStringLiteral("Z — Zombie");
+        case 'T':
+        case 't':
+            return QStringLiteral("T — Stopped");
+        default:
+            return QString(QChar::fromLatin1(process.state));
+        }
     }
 
     if (role != Qt::DisplayRole && role != Qt::UserRole) {
@@ -25,14 +50,17 @@ QVariant ProcessTableModel::data(const QModelIndex &index, int role) const
     }
 
     if (role == Qt::UserRole) {
-        if (index.column() == Pid) {
+        switch (index.column()) {
+        case Pid:
             return process.processId;
-        }
-        if (index.column() == Cpu) {
+        case Cpu:
             return process.cpuUsagePercent;
-        }
-        if (index.column() == Memory) {
+        case Memory:
             return qulonglong(process.residentMemoryBytes);
+        case Nice:
+            return process.niceValue;
+        default:
+            return {};
         }
     }
 

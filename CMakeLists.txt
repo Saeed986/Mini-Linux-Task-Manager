@@ -26,10 +26,18 @@ qt_add_executable(LinuxMiniTaskManager
     src/monitoring/SystemStatsCalculator.h
     src/monitoring/SystemMonitor.cpp
     src/monitoring/SystemMonitor.h
-    src/gui/ProcessTableModel.cpp
-    src/gui/ProcessTableModel.h
+    src/gui/FluentIcons.cpp
+    src/gui/FluentIcons.h
+    src/gui/MainWindow.cpp
+    src/gui/MainWindow.h
+    src/gui/NavigationSidebar.cpp
+    src/gui/NavigationSidebar.h
     src/gui/ProcessFilterProxy.cpp
     src/gui/ProcessFilterProxy.h
+    src/gui/ProcessItemDelegate.cpp
+    src/gui/ProcessItemDelegate.h
+    src/gui/ProcessTableModel.cpp
+    src/gui/ProcessTableModel.h
 )
 
 target_link_libraries(LinuxMiniTaskManager
@@ -118,4 +126,19 @@ if(BUILD_TESTING)
         target_compile_options(system_monitor_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME system_monitor_tests COMMAND system_monitor_tests)
+
+    qt_add_executable(gui_model_tests
+        tests/test_gui_models.cpp
+        src/domain/ProcessInfo.h
+        src/gui/ProcessFilterProxy.cpp
+        src/gui/ProcessFilterProxy.h
+        src/gui/ProcessTableModel.cpp
+        src/gui/ProcessTableModel.h
+    )
+    target_link_libraries(gui_model_tests PRIVATE Qt6::Test)
+    target_include_directories(gui_model_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(gui_model_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME gui_model_tests COMMAND gui_model_tests)
 endif()
